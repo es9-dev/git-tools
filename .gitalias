@@ -1,0 +1,3 @@
+[alias]
+    # Usage: git unstage
+    unstage = reset HEAD --
