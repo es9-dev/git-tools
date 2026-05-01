@@ -1,0 +1,64 @@
+#!/bin/bash
+
+# Defaults
+REMOTE="origin"
+BRANCH=""
+PRUNE=false
+ACTION=""
+
+# 1. Check if the first argument is a remote name
+if [[ -n "$1" && ! "$1" =~ ^- ]]; then
+    REMOTE=$1
+    shift
+fi
+
+# 2. Parse remaining arguments
+while [[ "$#" -gt 0 ]]; do
+    case $1 in
+        -d|--delete) ACTION="DELETE"; shift ;;
+        -l|--list)   ACTION="LIST"; shift ;;
+        --prune)     PRUNE=true; shift ;;
+        *)           BRANCH=$1; shift ;;
+    esac
+done
+
+# Action: LIST
+if [ "$ACTION" == "LIST" ]; then
+    echo "Listing branches for remote: $REMOTE"
+    git branch -r --list "$REMOTE/*"
+    exit 0
+fi
+
+# Action: DELETE
+if [ "$ACTION" == "DELETE" ]; then
+    if [ -z "$BRANCH" ]; then
+        echo "Error: Please specify a branch name to delete."
+        exit 1
+    fi
+    
+    if [[ "$BRANCH" == "main" || "$BRANCH" == "master" ]]; then
+        echo "Error: Deletion of '$BRANCH' is blocked for safety."
+        exit 1
+    fi
+
+    echo "Deleting '$BRANCH' from '$REMOTE'..."
+    git push "$REMOTE" --delete "$BRANCH"
+
+    # 3. Optional Prune Logic
+    if [ "$PRUNE" == true ]; then
+        # Check if a local branch with the same name exists
+        if git show-ref --verify --quiet "refs/heads/$BRANCH"; then
+            echo "Local branch '$BRANCH' found. Pruning..."
+            git branch -d "$BRANCH"
+        else
+            # Also run a general fetch prune to clean up remote-tracking refs (origin/branch)
+            git fetch "$REMOTE" --prune
+        fi
+    fi
+    exit 0
+fi
+
+echo "Usage:"
+echo "  git rb [remote] -l"
+echo "  git rb [remote] -d <branch> [--prune]"
+exit 1
